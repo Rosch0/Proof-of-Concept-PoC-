@@ -1,0 +1,6 @@
+fastapi[standard]==0.115.*
+uvicorn[standard]==0.34.*
+pydantic-ai-slim[openai]==0.0.24
+opentelemetry-api==1.28.0
+opentelemetry-sdk==1.28.0
+pydantic[email]>=2.0

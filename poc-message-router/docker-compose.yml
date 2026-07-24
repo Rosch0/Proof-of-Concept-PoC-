@@ -1,0 +1,67 @@
+services:
+  # ---------------------------------------------------------------------------
+  # Ollama — Local LLM engine
+  # ---------------------------------------------------------------------------
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+      - ./ollama-entrypoint.sh:/entrypoint.sh
+    entrypoint: [ "/bin/bash", "/entrypoint.sh" ]
+    environment:
+      - OLLAMA_MODEL=qwen2.5:3b
+    healthcheck:
+      test: [ "CMD-SHELL", "ollama list | grep -q qwen2.5:3b" ]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 15s
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Mailpit — Email testing server (MailHog replacement)
+  # ---------------------------------------------------------------------------
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: mailpit
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI
+    environment:
+      - MP_SMTP_AUTH_ACCEPT_ANY=true
+      - MP_SMTP_AUTH_ALLOW_INSECURE=true
+    healthcheck:
+      test: [ "CMD", "/mailpit", "readyz" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # API — FastAPI Message Router
+  # ---------------------------------------------------------------------------
+  api:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    container_name: message-router-api
+    ports:
+      - "8000:8000"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434/v1
+      - OLLAMA_MODEL=qwen2.5:3b
+      - SMTP_HOST=mailpit
+      - SMTP_PORT=1025
+    depends_on:
+      ollama:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
